@@ -1,0 +1,55 @@
+#modal:has(#fxPanel) .dialog-title {gap:10px}
+#modal:has(#fxPanel) .dialog-title h2 {margin-right:auto}
+#modal [data-fx-action=bypass] {height:29px;padding:0 10px;font-size:12px;color:var(--secondary)}
+#modal [data-fx-action=bypass]::before {content:"";width:8px;height:8px;border-radius:50%;border:1px solid var(--muted)}
+#modal [data-fx-action=bypass][aria-pressed=true] {background:var(--soft);border-color:var(--accent);color:var(--accent)}
+#modal [data-fx-action=bypass][aria-pressed=true]::before {background:currentColor;border-color:currentColor}
+#fxPanel {display:grid;gap:16px}
+.fx-clip,.fx-control>span,.fx-time {display:flex;align-items:center;gap:8px;color:var(--secondary)}
+.fx-clip .ico,.fx-control output {color:var(--accent)}
+.fx-clip b {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:500}
+#fxTempo {margin-left:auto;font-size:12px;color:var(--muted);white-space:nowrap;flex:none}
+.fx-presets,.fx-pair,.fx-beats {display:grid;gap:8px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.fx-presets button,.fx-beats button {font-size:12px;height:32px;border-radius:7px;color:var(--secondary);background:var(--control);border:1px solid var(--border)}
+#fxPanel button:not(:disabled):hover {background:var(--hover);border-color:var(--strongBorder);color:var(--text)}
+#fxPanel button[aria-pressed=true] {background:var(--soft);color:var(--accent);border-color:var(--accent);font-weight:600}
+.fx-response {background:var(--subpanel);border:1px solid var(--line);border-radius:9px;padding:7px 12px 6px;color:var(--accent)}
+.fx-response svg {width:100%;height:64px;overflow:hidden}
+.fx-grid {stroke:var(--border);fill:none;stroke-dasharray:3 4}
+.fx-response>div {font-size:11px;line-height:15px;color:var(--muted);position:relative;margin-top:3px;display:flex;justify-content:space-between}
+.fx-response span:nth-child(2),.fx-response span:nth-child(3) {position:absolute;left:calc(100% / 3);transform:translateX(-50%)}
+.fx-response span:nth-child(3) {left:calc(200% / 3)}
+#fxPanel[data-bypass=true] .fx-response {color:var(--muted)}
+.fx-pair {grid-template-columns:1fr 1fr;gap:25px}
+.fx-control {display:grid;gap:4px}
+.fx-control>span {justify-content:space-between;color:var(--text);font-weight:500}
+.fx-control input[type=range] {width:100%;height:20px}
+.fx-control input[type=range]::-webkit-slider-thumb {width:12px;height:12px}
+.fx-control input[type=range]:focus-visible {outline:1px solid var(--accent);outline-offset:2px;border-radius:3px}
+.fx-time>div:first-child {flex:none;color:var(--text);font-weight:500;width:90px}
+#fxMs {display:block;line-height:1.4;font-weight:400}
+.fx-beats {flex:1;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+.fx-beats button {height:29px}
+.fx-note {color:var(--muted);font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.fx-note.fx-error {color:var(--negative)}
+@media (max-width:545px),(max-height:600px) {
+ #modal:has(#fxPanel) .dialog-title {padding:11px 13px 9px 17px}
+ #modal:has(#fxPanel) .dialog-title h2 {font-size:17px}
+ #modal:has(#fxPanel) .dialog-main {padding:2px 17px 13px}
+ #modal:has(#fxPanel) .dialog-buttons {padding:11px 16px;gap:6px}
+ #modal:has(#fxPanel) .dialog-buttons .btn {height:31px;padding:0 10px;gap:5px;font-size:12px}
+ #fxPanel {gap:10px}
+ .fx-response {padding:5px 10px}
+ .fx-response svg {height:43px}
+ .fx-presets {gap:6px}
+ .fx-presets button,.fx-beats button {height:28px}
+ .fx-pair {gap:20px}
+ .fx-control {gap:1px}
+ .fx-time>div:first-child {width:75px}
+}
+@media (max-width:405px) {
+ #modal:has(#fxPanel) .dialog-buttons .btn {padding:0 7px}
+ #modal:has(#fxPanel) .dialog-buttons .btn .ico {display:none}
+ .fx-time {flex-wrap:wrap;gap:4px}
+ .fx-time>div:first-child {width:100%;display:flex;align-items:center;gap:8px}
+}

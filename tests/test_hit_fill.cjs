@@ -1,0 +1,103 @@
+'use strict'
+const {withStudio}=require('./studio_harness.cjs')
+withStudio(async({page:p,eq,reset,miniPage})=>{
+ await reset(0)
+ await p.evaluate(async()=>{
+  const original=rpc
+  rpc=async(op,args)=>{
+   const f=await original(op,args)
+   if(op==='audio'&&args.kind==='shot'&&!args.stretchBeats){
+    const b=music().createBuffer(2,3528,44100);buffers.set(f.path,b)
+    Object.assign(f,{frames:b.length,duration:b.duration,beats:0})
+   }
+   return f
+  }
+  await addClips([probe.sample(1,{kind:'shot',name:'Short Kick',duration:.08,category:'kick'})],'drums')
+  await addClips([probe.sample(2,{name:'Bass Loop',category:'bass'})],'bass')
+ })
+ const base='.group[data-g="drums"] .track',clip=at=>base+' .block[data-at="'+at+'"]'
+ const points=()=>p.evaluate(()=>Array.from(trackEvents(mix.list[0]),e=>e[0]))
+ const grid=(n,len=16,from=0)=>Array.from({length:Math.ceil((len-from)/(n/4))},(_,i)=>from+i*n/4)
+ const history=()=>p.evaluate(()=>historyStack.length)
+ const open=async(at=0)=>p.locator(clip(at)).click({button:'right',position:{x:1,y:12}})
+ const preset=async(n,at=0)=>{await open(at);await p.locator('[data-a="m.fillPreset"][data-v="'+n+'"]').click()}
+ const undo=()=>p.keyboard.press('Control+z')
+ const redo=()=>p.keyboard.press('Control+y')
+ const baseline=await p.evaluate(()=>[mix.list.length,mix.list[0].render.path,probe.requests.length,mix.list[0].offset,mix.list[0].stretchBeats??null])
+ const firstHistory=await history()
+ await preset(2)
+ eq('every 2 grid steps fills an entire four-bar short sample row',await points(),grid(2))
+ eq('single atomic undo entry and no new track or render',await p.evaluate(()=>[mix.list.length,mix.list[0].render.path,probe.requests.length,mix.list[0].offset,mix.list[0].stretchBeats??null]),baseline)
+ eq('fill is one history operation',await history(),firstHistory+1)
+ await preset(2);eq('repeated action never duplicates any positions',await points(),grid(2))
+ eq('no history entry when every destination is occupied',await history(),firstHistory+1)
+ await undo();eq('one undo restores original hit',await points(),[0])
+ await redo();eq('one redo restores entire fill',await points(),grid(2))
+ await undo();await preset(4);eq('every 4 steps is one beat',await points(),grid(4))
+ await undo();await preset(8);eq('every 8 steps is two beats',await points(),grid(8))
+ await undo();await preset(16);eq('every 16 steps is one complete four-beat bar',await points(),grid(16))
+ await undo()
+ await open();await p.locator('[data-a="m.fillAdvanced"]').click()
+ eq('advanced shows selected initial range',await p.evaluate(()=>[$('#hfEvery').valueAsNumber,$('#hfStart').valueAsNumber,$('#hfEnd').valueAsNumber]),[4,1,64])
+ await p.locator('#hfEvery').fill('3');await p.locator('#hfStart').fill('5');await p.locator('#hfEnd').fill('21')
+ eq('advanced preview counts only new clips',await p.locator('#hfPreview').textContent(),'预计新增 6 个片段')
+ await p.locator('#hfApply').click()
+ eq('custom range uses inclusive start/end grid cells and keeps original',await points(),[0,1,1.75,2.5,3.25,4,4.75])
+ eq('advanced is one undo step',await history(),firstHistory+1)
+ eq('render and export use every position',await p.evaluate(()=>[argsFor(mix.list[0]).positions,recTrack(mix.list[0]).positions]),[[0,1,1.75,2.5,3.25,4,4.75],[0,1,1.75,2.5,3.25,4,4.75]])
+ await undo();await open();await p.locator('[data-a="m.fillAdvanced"]').click()
+ await p.locator('#hfStart').fill('62');await p.locator('#hfEnd').fill('1')
+ eq('invalid range cannot apply',await p.locator('#hfApply').isDisabled(),true)
+ await p.keyboard.press('Escape');eq('cancel does not touch positions',await points(),[0])
+ await open();await p.locator('[data-a="m.fillAuto"]').click()
+ eq('automatic fill picks a safe two-step interval for a short shot',await points(),grid(2))
+ await undo()
+ await p.evaluate(async()=>{const t=mix.list[0];await command('hit',{...hitSource(t,0),mode:'copy',at:2.03})})
+ await preset(4)
+ eq('a finely placed occupied grid cell is preserved without another hit',await points(),grid(4).map(n=>n===2?2.03:n))
+ await undo();eq('undo preserves earlier independent edit',await points(),[0,2.03])
+ await p.evaluate(async()=>{const t=mix.list[0];await command('hit',{...hitSource(t,2.03),mode:'remove'})})
+ await p.evaluate(async()=>{const t=mix.list[0];await command('hit',{...hitSource(t,0),mode:'copy',at:6})})
+ await preset(8,6)
+ eq('clicking a later copy fills forward, not backwards',await points(),[0,6,8,10,12,14])
+ await p.evaluate(()=>exportMix('tracks'))
+ eq('exports preserve the shared source and absolute fills',await p.evaluate(()=>{const t=probe.events.findLast(e=>e.op==='export').args;return [t.tracks[0].positions,t.scope[0].positions,restoreProject(probe.saves.at(-1)).list[0].copies]}),[[0,6,8,10,12,14],[0,6,8,10,12,14],[6,8,10,12,14]])
+ await p.locator('.group[data-g="bass"] .track .block').first().click({button:'right'})
+ eq('non-shot track has disabled fill options',await p.locator('[data-a="m.fillPreset"][data-v="2"]').isDisabled(),true)
+ await p.keyboard.press('Escape')
+ await p.evaluate(async()=>{await command('bars',{value:16})})
+ // The command accepts the established bars payload via UI if needed. Use
+ // the actual valid range in this boundary check rather than assuming 64.
+ await p.evaluate(async()=>{const t=mix.list[0];await command('hitFill',{...hitSource(t,0),every:1,start:0,end:mixLen()})})
+ eq('dense fill ends at the last permitted sixteenth and is duplicate-free',await p.evaluate(()=>{const x=Array.from(trackEvents(mix.list[0]),e=>e[0]);return [x.length,new Set(x).size,x.at(-1),mixLen()]}),await p.evaluate(()=>[mixLen()*4,mixLen()*4,mixLen()-.25,mixLen()]))
+ const last=await p.evaluate(()=>mixLen()-.25)
+ await preset(8,last)
+ eq('last-step preset cannot extend beyond the arrangement',await p.evaluate(()=>Array.from(trackEvents(mix.list[0]),e=>e[0]).at(-1)),last)
+ const stale=await p.evaluate(()=>hitSource(mix.list[0],0))
+ await p.evaluate(async()=>{const t=mix.list[0];await command('hit',{...hitSource(t,t.copies[0]),mode:'remove'})})
+ const preStale=await points()
+ await p.evaluate(async v=>command('hitFill',{...v,every:1}),stale)
+ eq('stale window fill cannot overwrite a subsequent edit',await points(),preStale)
+ // Check actual AudioContext queue for the exact absolute positions with
+ // a small arrangement. The existing engine uses the same positions.
+ await undo()
+ await p.evaluate(async()=>{stopMix(true);const t=mix.list[0];delete t.copies;markChanged('rows',[t]);await command('hitFill',{...hitSource(t,0),every:8})})
+ eq('playback and exported hit positions match',await p.evaluate(async()=>{
+  const t=mix.list[0],expected=argsFor(t).positions,log=[],proto=AudioBufferSourceNode.prototype,orig=proto.start
+  proto.start=function(when,...args){if(this.buffer===buffers.get(t.render.path))log.push(Math.round((when-beginTime)*context.sampleRate));return orig.call(this,when,...args)}
+  try{await playMix();return [log[0],log[1],expected.slice(0,2)]}finally{proto.start=orig;stopMix(true)}
+ }),[0,44100,[0,2]])
+ await p.evaluate(()=>{const t=mix.list[0];delete t.copies;markChanged('rows',[t])})
+ const beforePlaying=await p.evaluate(()=>probe.requests.length)
+ await p.evaluate(()=>playMix())
+ await preset(4)
+ eq('fill during playback keeps transport running and reuses the render',await p.evaluate(()=>[playing,probe.requests.length,argsFor(mix.list[0]).positions.length]),[true,beforePlaying,await p.evaluate(()=>mixLen())])
+ await p.evaluate(()=>{stopMix(true);const t=mix.list[0];delete t.copies;markChanged('rows',[t])})
+ const w=await miniPage()
+ await w.locator(clip(0)).click({button:'right',position:{x:1,y:12}})
+ await w.locator('[data-a="m.fillPreset"][data-v="8"]').click()
+ await w.evaluate(()=>Promise.all(sent))
+ eq('mini-window right-click fill commits through the same main-window command',await p.evaluate(()=>Array.from(trackEvents(mix.list[0]),e=>e[0])),grid(8,await p.evaluate(()=>mixLen())))
+ await w.close()
+ console.log('HIT_FILL_BROWSER_OK')
+})
